@@ -253,14 +253,6 @@ and unambiguous.
 
 ---
 
----
-
-## 🔗 Related libraries
-
-* TODO(simplibs): the libraries that stand on `simplibs-sentinels`, one line each: **[`simplibs-<name>`](https://pypi.org/project/simplibs-<name>/)** — what it takes from here (`UNSET`, `MISSING` …).
-
----
-
 ## ☯️ About simplibs
 
 All libraries in the **simplibs** (Simple Libraries) ecosystem share a common
