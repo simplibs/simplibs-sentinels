@@ -1,9 +1,56 @@
 # Changelog
 
-All notable changes to `simplibs-sentinels` will be documented in this file.
+All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/),
+and this project adheres to [Semantic Versioning](https://semver.org/).
+
+---
+
+## [1.0.0] - 2026-12-02
+
+### 🔄 Changed
+
+* The package is laid out by kind: `types/` holds `SentinelType`, `UnsetType`, `MissingType` and `DefaultType`, `constants/` holds `UNSET`, `MISSING`, `DEFAULT` and `EMPTY`, one file for each; every name is still imported from `simplibs.sentinels`
+* `SentinelType`, `UnsetType`, `MissingType` and `DefaultType` declare `__slots__ = ()`, so an instance has no `__dict__`
+* The notes inside the files describe what the code does now; the comparison of the four sentinels moved to `docs/README_SENTINELS_CONSTANTS.md`
+* Development Status is Production/Stable
+
+### 🗑️ Removed
+
+* The module `simplibs.sentinels.base`: `SentinelType` lives in `simplibs.sentinels.types` and is imported from `simplibs.sentinels`
+* The modules `simplibs.sentinels.UNSET`, `simplibs.sentinels.MISSING`, `simplibs.sentinels.DEFAULT` and `simplibs.sentinels.EMPTY`: the constants are imported from `simplibs.sentinels`, their files are in `constants/`
+
+### 🐛 Fixed
+
+* A subclass of `SentinelType` made after `SentinelType()` had been called returned the instance of the base class; every subclass now has its own single instance
+* `pickle` with protocols 0 and 1 produced a second object instead of the sentinel; `copy`, `deepcopy` and every `pickle` protocol now give back the same object
+
+### ✨ Added
+
+#### Exceptions
+
+* The library defines no exceptions of its own and raises none
+* Error names: none
+
+#### Typing
+
+* `py.typed` marker — the package ships its type information (declared in `package-data`, so it is part of the built wheel)
+
+#### Documentation
+
+* Main `README.md` with a quick start in four levels, the package structure, a quick reference of the sentinels and a table of how situations are reported
+* Detailed references in `docs/`: `README_SENTINELS_CONSTANTS.md` (the four sentinels and which one to use) and `README_SENTINELS_TYPES.md` (the types, and how to write a sentinel of your own)
+
+#### Tests & CI
+
+* Test suite with 100 % coverage, mirroring the code in `tests/types/` and `tests/constants/`, with `tests/integration/` for what spans files, `test_public_api.py` and `test_architecture.py`
+* GitHub Actions workflow (`.github/workflows/tests.yml`) running the test suite with coverage on Linux, Windows and macOS with Python 3.11, 3.12, 3.13 and 3.14, and a `tests` badge in the README
+* `dev` extra: `pytest>=9.0` and `pytest-cov>=5.0`
+
+#### Dependencies
+
+* None: the library has no runtime dependency
 
 ---
 
@@ -44,4 +91,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * 🐛 **Fixed** — bug fixes
 * 📋 **Improved** — enhancements to existing features
 * ⚠️ **Deprecated** — deprecated functionality (not used yet in this project)
-* 🗑️ **Removed** — removed functionality (not used yet in this project)
+* 🗑️ **Removed** — removed functionality

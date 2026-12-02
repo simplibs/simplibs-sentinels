@@ -3,66 +3,53 @@
 [![PyPI](https://img.shields.io/pypi/v/simplibs-sentinels)](https://pypi.org/project/simplibs-sentinels/)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
 [![Licence](https://img.shields.io/badge/licence-MIT-green)](https://github.com/simplibs/simplibs-sentinels/blob/main/LICENSE)
+[![tests](https://github.com/simplibs/simplibs-sentinels/actions/workflows/tests.yml/badge.svg)](https://github.com/simplibs/simplibs-sentinels/actions)
 
-**Shared sentinel values for the simplibs ecosystem — precise tools for distinguishing different states of absence and intent.**
+**Four shared sentinel values that keep "not given", "not found", "use the default" and "nothing there" apart from `None`.**
 
-`simplibs-sentinels` provides a small, dependency-free vocabulary for representing states that ordinary Python values cannot always distinguish clearly — such as "nothing was provided", "an expected value is missing", "use the default behaviour", or "there is no associated value".
-
-The library deliberately stays small. It defines only the sentinel concepts that are useful as general-purpose building blocks across the simplibs ecosystem, while leaving domain-specific sentinels and existing standard-library sentinels where they naturally belong.
+`simplibs-sentinels` is the smallest library of the ecosystem and the one that every other can stand on. Its central idea
+is that `None` is a value like any other, so it cannot also mean "nobody supplied one". The library gives each of those
+states a separate identity: `UNSET`, `MISSING`, `DEFAULT` and `EMPTY`. It has no dependencies and only a handful of lines.
 
 ```python
-from simplibs.sentinels import UNSET, MISSING, DEFAULT, EMPTY
+from simplibs.sentinels import UNSET, UnsetType
 
 
-def configure(timeout: int | None | UnsetType = UNSET):
+def connect(timeout: int | None | UnsetType = UNSET) -> str:
     if timeout is UNSET:
-        timeout = get_default_timeout()
-    elif timeout is None:
-        timeout = 0
+        return "default timeout"
+    if timeout is None:
+        return "no timeout"
+    return f"{timeout} seconds"
+
+
+connect()        # -> 'default timeout'
+connect(None)    # -> 'no timeout'
+connect(5)       # -> '5 seconds'
 ```
 
 ---
 
 ## 🧭 The Core Philosophy
 
-A sentinel is useful when several states that look similar at the value level need to remain semantically distinct.
+The usual way to say "no value" in Python is `None`. The trap is that `None` is also a value that people pass on purpose,
+so a function cannot tell an omitted argument from an explicit `None`, and a lookup cannot tell an absent key from a key
+that holds `None`. A plain `object()` per library fixes that locally, and leaves every library with its own copy of the
+same idea. `simplibs-sentinels` takes those traps seriously:
 
-For example, `None` alone cannot distinguish between:
-
-```text
-the caller provided nothing
-the caller explicitly provided None
-```
-
-A sentinel gives the API a separate identity for the first state:
-
-```python
-def connect(timeout: int | None | UnsetType = UNSET):
-    if timeout is UNSET:
-        timeout = get_default_timeout()
-    elif timeout is None:
-        timeout = 0
-```
-
-The important distinction is not the sentinel's truthiness but its **identity**.
-
-Always test sentinels using `is`:
+* **One object per idea.** Each sentinel is a singleton, so `UnsetType() is UNSET` and identity is the whole check.
+* **Compare with `is`.** The owned sentinels are falsy, but so are `None`, `0` and `""`, so truth never names one of them.
+* **Survive the trip.** `copy`, `deepcopy` and every `pickle` protocol give back the very same object, also across processes.
+* **Adopt, do not duplicate.** `EMPTY` is the existing `inspect.Parameter.empty`, not a second object for the same idea.
+* **Layers that only look left.** `types` ← `constants` — the constants are built from the types, never the other way.
 
 ```python
-if timeout is UNSET:
-    ...
+from simplibs.sentinels import UNSET
+
+timeout = None
+timeout is UNSET    # -> False   None is a value, not "nothing given"
+not timeout         # -> True    falsy is not the same as unset
 ```
-
-rather than:
-
-```python
-if timeout == UNSET:
-    ...
-```
-
-`simplibs`-owned sentinels are singletons and falsy. `EMPTY` is an existing
-sentinel adopted from Python's `inspect` module and retains its original
-implementation and identity.
 
 ---
 
@@ -72,309 +59,148 @@ implementation and identity.
 pip install simplibs-sentinels
 ```
 
-The library has **no runtime dependencies**.
-
-It is intentionally positioned at the bottom of the simplibs dependency
-hierarchy so that other simplibs libraries can depend on it without
-introducing a dependency chain of their own.
+Requires Python 3.11+. The library has no runtime dependencies (`dependencies = []`): it sits at the bottom of the ecosystem,
+so that every other library can depend on it without a chain of its own.
 
 ---
 
-## 🚀 The Four Core Sentinels
+## 🚀 Quick Start in 60 Seconds
 
-`simplibs-sentinels` currently exposes four general-purpose sentinel values:
-
-| Sentinel  | Semantics                                    | Typical use                                  |
-|-----------|----------------------------------------------|----------------------------------------------|
-| `UNSET`   | A value was not supplied or has not been set | optional parameters, object state            |
-| `MISSING` | An expected value is absent                  | dictionaries, input data, parsing            |
-| `DEFAULT` | Default behaviour was explicitly requested   | dynamic defaults, configuration              |
-| `EMPTY`   | There is no associated value                 | absence of a value, especially introspection |
-
-These concepts overlap at the edges, but they deliberately describe different
-states.
-
-### `UNSET`
-
-`UNSET` represents a value that was **not provided or has not been set**.
-
-Its most common use is distinguishing an omitted function argument from an
-explicitly supplied `None`:
+### Level 1: Tell "not given" from `None`
 
 ```python
-from simplibs.sentinels import UNSET, UnsetType
+from simplibs.sentinels import UNSET
 
 
-def connect(
-    host: str,
-    timeout: int | None | UnsetType = UNSET,
-):
-    if timeout is UNSET:
-        timeout = get_default_timeout()
-    elif timeout is None:
-        timeout = 0
+def label(text: object = UNSET) -> str:
+    if text is UNSET:
+        return "nothing given"
+    if text is None:
+        return "None given"
+    return str(text)
 
-    ...
+
+label()        # -> 'nothing given'
+label(None)    # -> 'None given'
+label("a")     # -> 'a'
 ```
 
-The resulting states are distinct:
-
-```text
-UNSET → the caller supplied nothing
-None  → the caller explicitly supplied None
-value → the caller supplied an actual value
-```
-
-`UNSET` is implemented by `UnsetType`, a `SentinelType` subclass.
-
----
-
-### `MISSING`
-
-`MISSING` represents an **expected value that is absent** from some input
-data or source.
-
-It is particularly useful when the absence of a key or field must be
-distinguished from an existing key whose value happens to be `None`:
+### Level 2: Tell an absent key from a key that holds `None`
 
 ```python
-from simplibs.sentinels import MISSING, MissingType
+from simplibs.sentinels import MISSING
 
-
-def validate(data: dict, key: str):
-    value = data.get(key, MISSING)
-
-    if value is MISSING:
-        raise ValueError(f"Required key '{key}' is missing.")
-    elif value is None:
-        ...
+data = {"name": None}
+data.get("name", MISSING)                # -> None
+data.get("age", MISSING)                 # -> MISSING
+data.get("age", MISSING) is MISSING      # -> True
 ```
 
-Here:
-
-```text
-MISSING → the expected key is absent
-None    → the key exists and explicitly contains None
-```
-
-`MISSING` is implemented by `MissingType`, a `SentinelType` subclass.
-
----
-
-### `DEFAULT`
-
-`DEFAULT` represents an **explicit request for default behaviour**.
-
-This is different from simply omitting a value:
+### Level 3: Ask for the default, and read what `inspect` reports
 
 ```python
-from simplibs.sentinels import DEFAULT, DefaultType
-
-
-def render(color: str | DefaultType = DEFAULT):
-    if color is DEFAULT:
-        color = theme.primary_color
-
-    ...
-```
-
-The distinction is:
-
-```text
-UNSET   → nothing was supplied
-DEFAULT → default behaviour was explicitly requested
-```
-
-This is particularly useful when the default is resolved dynamically at
-runtime rather than being a fixed value.
-
-For example:
-
-```python
-if color is DEFAULT:
-    color = resolve_default_color()
-```
-
-`DEFAULT` is implemented by `DefaultType`, a `SentinelType` subclass.
-
----
-
-### `EMPTY`
-
-`EMPTY` represents the **absence of an associated value**.
-
-Unlike `UNSET`, `MISSING`, and `DEFAULT`, `EMPTY` is not implemented by
-`simplibs`.
-
-It is the existing sentinel provided by Python's `inspect` module:
-
-```python
-from inspect import Parameter
-
-EMPTY is Parameter.empty
-```
-
-`simplibs.sentinels.EMPTY` therefore refers to the same object:
-
-```python
-from simplibs.sentinels import EMPTY
 import inspect
+from simplibs.sentinels import DEFAULT, EMPTY
 
-EMPTY is inspect.Parameter.empty
-# True
 
-EMPTY is inspect.Signature.empty
-# True
+def paint(color: object = DEFAULT) -> str:
+    return "theme color" if color is DEFAULT else str(color)
+
+
+def sample(required, optional=1): ...
+
+
+paint()                                                  # -> 'theme color'
+paint("red")                                             # -> 'red'
+inspect.signature(sample).parameters["required"].default is EMPTY    # -> True
 ```
 
-This identity is intentional.
-
-Rather than creating another `EmptyType` and introducing a second object
-representing the same general concept, `simplibs` adopts the existing
-standard-library sentinel.
-
-This also means that `EMPTY` has **no corresponding `EmptyType`** in the
-`simplibs.sentinels` API.
-
-The type of the existing object can always be obtained with:
-
-```python
-type(EMPTY)
-```
-
-but that implementation type is not part of the `simplibs.sentinels`
-public vocabulary.
-
----
-
-## 🔍 How the Sentinels Differ
-
-The four sentinels can be viewed as four different questions:
-
-| Sentinel  | Question it answers                                  |
-|-----------|------------------------------------------------------|
-| `UNSET`   | Was anything supplied or set?                        |
-| `MISSING` | Is the expected value present in the input?          |
-| `DEFAULT` | Did the caller explicitly request default behaviour? |
-| `EMPTY`   | Is there an associated value at all?                 |
-
-For example:
-
-```text
-UNSET
-    "This was not set."
-
-MISSING
-    "The thing I expected is not there."
-
-DEFAULT
-    "I explicitly want the normal/default behaviour."
-
-EMPTY
-    "There is no associated value."
-```
-
-The distinctions are semantic rather than mechanically enforced. An API
-should use the sentinel whose meaning matches the state it needs to
-represent.
-
----
-
-## 🧱 Sentinel Types
-
-The three simplibs-owned sentinels expose their implementation types:
-
-```python
-from simplibs.sentinels import (
-    DefaultType,
-    MissingType,
-    UnsetType,
-)
-```
-
-This allows them to be used in type annotations:
-
-```python
-from simplibs.sentinels import UNSET, UnsetType
-
-
-def process(
-    value: str | UnsetType = UNSET,
-) -> None:
-    ...
-```
-
-The sentinel instances themselves are the values normally used by application
-code.
-
-`SentinelType` is the shared implementation base:
+### Level 4: A sentinel of your own
 
 ```python
 from simplibs.sentinels import SentinelType
+
+
+class PendingType(SentinelType):
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "PENDING"
+
+
+PENDING = PendingType()
+PENDING is PendingType()    # -> True
+bool(PENDING)               # -> False
+PENDING                     # -> PENDING
 ```
-
-It provides singleton behaviour and falsy boolean behaviour for
-simplibs-owned sentinels.
-
-`EMPTY` is deliberately excluded from this hierarchy because it is an
-existing external sentinel whose identity is preserved.
 
 ---
 
-## 🧩 Singleton Behaviour
+## 🛠️ Architecture & Package Structure
 
-Each simplibs-owned sentinel is a singleton:
-
-```python
-from simplibs.sentinels import UNSET, UnsetType
-
-UNSET is UnsetType()
-# True
+```
+src/simplibs/sentinels/
+├── types/       ◄── the base class and the three types that signatures name
+└── constants/   ◄── the four sentinels themselves
 ```
 
-Different sentinel types remain distinct:
+The root of the package exports everything public, so nothing has to be imported from a folder: the four sentinels, the three
+types that signatures name and the base `SentinelType`. The folders are the layers (`types` ← `constants`), and the files
+inside them are not meant to be imported directly.
 
 ```python
-from simplibs.sentinels import MISSING, UNSET
-
-MISSING is UNSET
-# False
+from simplibs.sentinels import UNSET, MISSING, DEFAULT, EMPTY    # the sentinels
+from simplibs.sentinels import UnsetType, MissingType            # types, for annotations
+from simplibs.sentinels import SentinelType                      # the base, for a sentinel of your own
 ```
-
-The same principle applies to `EMPTY`, although its singleton identity is
-provided by `inspect` rather than by `SentinelType`:
-
-```python
-from simplibs.sentinels import EMPTY
-import inspect
-
-EMPTY is inspect.Parameter.empty
-# True
-```
-
-Sentinel identity should therefore always be checked using `is`.
 
 ---
 
-## 🪶 Minimal by Design
+## 🔖 `constants/` — The four sentinels
 
-The package deliberately does **not** attempt to collect every sentinel-like
-object from Python's standard library.
+Three of them are owned by simplibs; `EMPTY` is adopted from `inspect`. They answer four different questions, and an API picks the one whose meaning matches the state it needs to show.
 
-Many standard-library sentinels are tightly coupled to a particular module
-or protocol. For example, a sentinel meaningful specifically to `argparse`,
-`subprocess`, `signal`, or `unittest.mock` does not automatically become
-more useful merely because it is re-exported from `simplibs.sentinels`.
+| Sentinel  | Description                                                                          |
+|-----------|--------------------------------------------------------------------------------------|
+| `UNSET`   | A value was not supplied or has not been set (`UnsetType`).                          |
+| `MISSING` | An expected value is absent from the input (`MissingType`).                          |
+| `DEFAULT` | The default behaviour was explicitly requested (`DefaultType`).                      |
+| `EMPTY`   | There is no associated value; the existing `inspect.Parameter.empty`, adopted as it is. |
 
-Likewise, a sentinel whose import path is already direct and unambiguous
-does not benefit from being duplicated here.
+➡️ [README_SENTINELS_CONSTANTS](https://github.com/simplibs/simplibs-sentinels/blob/main/docs/README_SENTINELS_CONSTANTS.md)
 
-The package therefore focuses on a much smaller question:
+---
 
-> Is this sentinel a general-purpose concept that benefits from being part
-> of the shared simplibs vocabulary?
+## 🧱 `types/` — The sentinel types
 
-At present, the answer is the four values exposed by this library.
+The base class that gives the owned sentinels their behaviour, and the three types that a signature can name, as in `int | None | UnsetType`.
+
+| Type | Description |
+|------|-------------|
+| `SentinelType` | The base: one instance per class, falsy, the same object after `copy` and `pickle`. |
+| `UnsetType`, `MissingType`, `DefaultType` | The types of `UNSET`, `MISSING` and `DEFAULT`; each adds only its name. |
+
+➡️ [README_SENTINELS_TYPES](https://github.com/simplibs/simplibs-sentinels/blob/main/docs/README_SENTINELS_TYPES.md)
+
+---
+
+## 🎯 A Note on Scope
+
+The package does **not** try to collect every sentinel-like object of the standard library. Most of them belong to one module or protocol (`argparse`, `subprocess`, `unittest.mock`) and gain nothing from being re-exported here, and a sentinel whose import path is already direct does not need a duplicate. The question that decides is: *is this a general concept that benefits from being part of the shared simplibs vocabulary?* Today the answer is the four values above.
+
+---
+
+## ⚠️ Exceptions
+
+The library defines no exceptions of its own and raises none: a sentinel is a plain object, and nothing about it can be refused.
+
+| Situation | How it is reported |
+|-----------|--------------------|
+| A sentinel type is called again | The same instance comes back; there is no error. |
+| `SentinelType()` is called on the base itself | The single instance of the base comes back; there is no error. |
+| A sentinel is compared with `==` | It behaves like any plain object, by identity; the check to write is `is`. |
+
+Each helper README ends with the errors of its own package.
 
 ---
 
@@ -427,6 +253,14 @@ and unambiguous.
 
 ---
 
+---
+
+## 🔗 Related libraries
+
+* TODO(simplibs): the libraries that stand on `simplibs-sentinels`, one line each: **[`simplibs-<name>`](https://pypi.org/project/simplibs-<name>/)** — what it takes from here (`UNSET`, `MISSING` …).
+
+---
+
 ## ☯️ About simplibs
 
 All libraries in the **simplibs** (Simple Libraries) ecosystem share a common
@@ -467,5 +301,3 @@ community collaboration and welcome any feedback, bug reports, or feature ideas!
 This library is released under the **MIT License**. Build great things!
 
 ---
-
-[▲ Back to Top](#-simplibs-sentinels)

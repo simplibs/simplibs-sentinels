@@ -1,91 +1,55 @@
-from .base import SentinelType
-from .UNSET import UnsetType, UNSET
-from .MISSING import MissingType, MISSING
-from .DEFAULT import DefaultType, DEFAULT
-from .EMPTY import EMPTY
+from .types import (
+    SentinelType,
+    UnsetType,
+    MissingType,
+    DefaultType,
+)
+from .constants import (
+    UNSET,
+    MISSING,
+    DEFAULT,
+    EMPTY,
+)
 
 __all__ = [
+    # types — the base class and the types that signatures name
     "SentinelType",
-    "UnsetType", "UNSET",
-    "MissingType", "MISSING",
-    "DefaultType", "DEFAULT",
+    "UnsetType",
+    "MissingType",
+    "DefaultType",
+    # constants — the sentinels themselves
+    "UNSET",
+    "MISSING",
+    "DEFAULT",
     "EMPTY",
 ]
 
 
 _DESIGN_NOTES = """
-# simplibs/sentinels
+# simplibs-sentinels — Package Root
 
-## Contents
+## Purpose
+Four shared sentinel values that keep "not given", "not found", "use the default" and "nothing there" apart from `None`.
 
-Sentinel values for the simplibs ecosystem — shared primitives for
-distinguishing different states of absence and intent.
+## What the Root Exports
+Everything public: the four sentinels (`UNSET`, `MISSING`, `DEFAULT`, `EMPTY`), the three types that signatures name
+(`UnsetType`, `MissingType`, `DefaultType`) and the base `SentinelType` for anyone who writes a sentinel of their own.
 
-The package contains two kinds of sentinels:
+## What the Root Deliberately Does NOT Export
+Nothing that the library has is kept back. `EmptyType` does not exist: `EMPTY` is the object of `inspect`, adopted as
+it is, and has no type of ours.
 
-1. sentinels owned and implemented by simplibs;
-2. existing external sentinel objects adopted by simplibs.
+## `__all__`
+Defined here only; the sub-packages `types/` and `constants/` re-import and have none.
 
-All simplibs-owned sentinels are singletons and falsy. External sentinels
-retain their original implementation and identity.
+## Internal Components Registry
 
-Always compare sentinel values using `is`.
+| Component    | Type        | Description                                                        |
+| :----------- | :---------- | :----------------------------------------------------------------- |
+| `types/`     | Sub-package | The base class and the three types that signatures name.          |
+| `constants/` | Sub-package | The four sentinels; each is built from a class of `types/`.       |
+| `py.typed`   | Marker      | The package ships its type information.                           |
 
-| Name           | Type       | Semantics                                  |
-|----------------|------------|--------------------------------------------|
-| `SentinelType` | base class | foundation for simplibs-owned sentinels    |
-| `UnsetType`    | type       | parameter or value was not provided        |
-| `UNSET`        | instance   | singleton instance of `UnsetType`          |
-| `MissingType`  | type       | expected value is absent                   |
-| `MISSING`      | instance   | singleton instance of `MissingType`        |
-| `DefaultType`  | type       | explicit request for default behaviour     |
-| `DEFAULT`      | instance   | singleton instance of `DefaultType`        |
-| `EMPTY`        | instance   | adopted empty sentinel from `inspect`      |
-
-`EMPTY` intentionally has no corresponding `EmptyType` in this package.
-It is an alias of Python's existing `inspect.Parameter.empty` sentinel.
-
-## Usage
-
-```python
-from simplibs.sentinels import UNSET, MISSING, DEFAULT, EMPTY
-from simplibs.sentinels import UnsetType
-```
-
-Type classes are available when they are useful for type annotations;
-normally the sentinel instances themselves are what application code
-uses.
-
-## Sentinel ownership
-
-The distinction between implementation and public API is intentional.
-
-`simplibs` owns:
-
-```text
-DEFAULT
-MISSING
-UNSET
-```
-
-and therefore implements them using `SentinelType`.
-
-`simplibs` adopts:
-
-```text
-EMPTY
-```
-
-from `inspect`, preserving the existing singleton rather than creating
-a second object representing the same concept.
-
-This allows:
-
-```python
-from simplibs.sentinels import EMPTY
-import inspect
-
-EMPTY is inspect.Parameter.empty
-# True
-```
+## Layering & Design
+- Layers that only look left: `types` ← `constants`.
 """
